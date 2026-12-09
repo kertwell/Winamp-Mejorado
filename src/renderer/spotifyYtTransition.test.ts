@@ -43,8 +43,10 @@ function fakeApi() {
     ytPlay: vi.fn(async () => undefined),
     ytPause: vi.fn(async () => undefined),
     ytStop: vi.fn(async () => undefined),
+    ytSetVideoTitle: vi.fn(async () => undefined),
     ytSeek: vi.fn(async () => undefined),
     ytSetVolume: vi.fn(async () => undefined),
+    ytSetEq: vi.fn(async () => undefined),
     onYtState: vi.fn((cb: (s: YtPlayerState) => void) => {
       listener = cb
       return unsubscribe

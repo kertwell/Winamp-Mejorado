@@ -14,6 +14,8 @@ import { SkinDialog } from './ui/SkinDialog'
 import { YouTubeDialog } from './ui/YouTubeDialog'
 import { addYouTube } from './youtubeAdd'
 import { installYouTubeMedia, type YouTubeMediaHandle } from './youtubeMedia'
+import { installYouTubeEq, type YouTubeEqHandle } from './youtubeEq'
+import { installMonoMode } from './monoMode'
 import { createSourceFeed, installVideoToggle } from './videoToggle'
 import { installRemote } from './remote'
 import { DownloadDialog } from './ui/DownloadDialog'
@@ -67,6 +69,15 @@ async function main(): Promise<void> {
     console.error('No se pudo integrar YouTube', error)
     showNotice(`YouTube no disponible: ${error instanceof Error ? error.message : String(error)}`)
   }
+  // Ecualizador, balance y mono de Webamp también para YouTube (el audio local ya lo procesa
+  // Webamp). Spotify y Apple Music suenan en sus apps de escritorio: ahí no se puede.
+  let monoOn = settings.monoMode === true
+  let ytEq: YouTubeEqHandle | undefined
+  try {
+    ytEq = installYouTubeEq(webamp.store, (eq) => window.api.ytSetEq(eq), { mono: () => monoOn })
+  } catch (error) {
+    console.error('No se pudo conectar el ecualizador a YouTube', error)
+  }
   // Entradas spotify:// (spotify-remote): reproducir una = abrirla en la app de escritorio de
   // Spotify; Webamp no carga la URL y queda en STOP. Envuelve la Media ya envuelta por YouTube.
   try {
@@ -81,6 +92,22 @@ async function main(): Promise<void> {
   }
   // renderInto: Webamp se posiciona dentro de #stage (no del documento).
   await webamp.renderInto(stage)
+
+  // Modo mono: clic en "mono"/"stereo" del indicador de la ventana principal (ver monoMode.ts).
+  try {
+    installMonoMode({
+      webamp,
+      initial: monoOn,
+      save: (on) => void window.api.setMonoMode(on).catch((error: unknown) => console.error('No se pudo guardar el modo mono', error)),
+      onChange: (on) => {
+        monoOn = on
+        ytEq?.refresh()
+      },
+      notify: showNotice
+    })
+  } catch (error) {
+    console.error('No se pudo instalar el modo mono', error)
+  }
 
   // Selector de skins propio. Ctrl+K lo abre/cierra; ademas hay un boton discreto (aparece al
   // pasar el raton) sobre la barra de titulo de la ventana principal.
@@ -222,6 +249,7 @@ async function main(): Promise<void> {
   installAutoDouble(webamp)
 
   installVideoToggle({
+    notify: showNotice,
     initial: settings.videoMode === true,
     save: (on) => void window.api.setVideoMode(on).catch((error: unknown) => console.error('No se pudo guardar el modo video', error)),
     show: () => window.api.ytVideoShow(),
@@ -288,6 +316,8 @@ async function main(): Promise<void> {
     }, (videoId, title) => {
       if (skinDialog.isOpen || youtubeDialog.isOpen || downloadDialog.isOpen || appsDialog.isOpen || spotifyDialog.isOpen) return
       ytPlaylistDialog.open(videoId, title)
+    }, (videoId) => {
+      window.api.ytLike(videoId).then(() => showNotice('Me gusta enviado a YouTube'), (error: unknown) => showNotice(error instanceof Error ? error.message : String(error)))
     })
   } catch (error) {
     console.error('No se pudo instalar el botón de descarga', error)

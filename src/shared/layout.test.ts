@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boundingBox, clampToWorkArea, contentSizeFor, isValidSize, needsMove, stackVertically, stepZoom } from './layout'
+import { boundingBox, clampToWorkArea, contentSizeFor, isValidSize, needsMove, stackVertically, stepZoom, menuExtent } from './layout'
 
 describe('boundingBox', () => {
   it('devuelve null con la lista vacía', () => {
@@ -102,5 +102,19 @@ describe('clampToWorkArea', () => {
   it('funciona con áreas en coordenadas negativas (monitor a la izquierda)', () => {
     const left = { x: -1280, y: 0, width: 1280, height: 984 }
     expect(clampToWorkArea({ x: -100, y: 900 }, { width: 480, height: 400 }, left)).toEqual({ x: -480, y: 584 })
+  })
+})
+
+describe('menuExtent', () => {
+  const origin = { x: 0, y: 0 }
+  it('un menú dentro de la caja se queda igual', () => {
+    expect(menuExtent({ x: 10, y: 20, width: 100, height: 50 }, origin)).toEqual({ x: 10, y: 20, width: 100, height: 50 })
+  })
+  it('un menú que sobresale por arriba/izquierda se recorta al origen', () => {
+    expect(menuExtent({ x: -30, y: -10, width: 100, height: 50 }, origin)).toEqual({ x: 0, y: 0, width: 70, height: 40 })
+  })
+  it('un menú sin tamaño o fuera del origen se ignora', () => {
+    expect(menuExtent({ x: 5, y: 5, width: 0, height: 20 }, origin)).toBeNull()
+    expect(menuExtent({ x: -100, y: 0, width: 50, height: 20 }, origin)).toBeNull()
   })
 })

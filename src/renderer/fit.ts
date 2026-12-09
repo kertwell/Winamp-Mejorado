@@ -1,5 +1,6 @@
 import {
   boundingBox,
+  menuExtent,
   needsMove,
   stackVertically,
   type Point,
@@ -10,6 +11,13 @@ import {
 
 /** Elementos de ventana de Webamp (principal, ecualizador, lista, sus versiones "shade" y gen-windows). */
 const WINDOW_SELECTOR = '#webamp .window'
+
+/**
+ * Menús desplegables de Webamp (clic derecho, EQ → Load, MISC...): viven fuera de las ventanas, en
+ * `#webamp-context-menu`; los submenús son `ul` anidados que solo se ven al pasar el ratón. Cuentan
+ * en la caja para que la ventana nativa crezca y se vean completos mientras están abiertos.
+ */
+const MENU_SELECTOR = '#webamp-context-menu ul'
 
 /** id del elemento DOM -> clave de ventana en el store de Webamp. */
 const WINDOW_KEYS: Record<string, string> = {
@@ -67,8 +75,17 @@ export function startFit(stage: HTMLElement, options: FitOptions): () => void {
       }
     }
 
-    const box = boundingBox(rects)
+    let box = boundingBox(rects)
     if (box == null) return
+    // Menús abiertos: solo estiran la caja hacia la derecha y abajo (sin mover el origen).
+    const origin = { x: box.x, y: box.y }
+    const menuRects: Rect[] = []
+    document.querySelectorAll<HTMLElement>(MENU_SELECTOR).forEach((menu) => {
+      const r = menu.getBoundingClientRect()
+      const extent = menuExtent({ x: r.left - stageRect.left, y: r.top - stageRect.top, width: r.width, height: r.height }, origin)
+      if (extent != null) menuRects.push(extent)
+    })
+    if (menuRects.length > 0) box = boundingBox([...rects, ...menuRects]) ?? box
     const x = Math.floor(box.x)
     const y = Math.floor(box.y)
     const size: Size = { width: Math.ceil(box.x + box.width) - x, height: Math.ceil(box.y + box.height) - y }
@@ -98,9 +115,20 @@ export function startFit(stage: HTMLElement, options: FitOptions): () => void {
     attributes: true,
     attributeFilter: ['style', 'class']
   })
+  // Los submenús aparecen al pasar el ratón (sin cambio de clase/estilo): con un menú abierto se
+  // vuelve a medir en cada movimiento.
+  const onHover = (): void => {
+    if (document.querySelector(MENU_SELECTOR) != null) schedule()
+  }
+  document.addEventListener('mouseover', onHover)
+  // El menú se monta fuera de `stage`: se observa el cuerpo solo para altas/bajas de nodos.
+  const bodyObserver = new MutationObserver(() => schedule())
+  bodyObserver.observe(document.body, { childList: true, subtree: true })
   schedule()
 
   return () => {
+    document.removeEventListener('mouseover', onHover)
+    bodyObserver.disconnect()
     mutationObserver.disconnect()
     resizeObserver.disconnect()
     if (frame !== 0) cancelAnimationFrame(frame)

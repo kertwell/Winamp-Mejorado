@@ -51,6 +51,7 @@ const OFFLINE = 'No se pudo conectar con YouTube. Revisa tu conexión a internet
 const TIMEOUT = 'YouTube tardó demasiado en responder. Inténtalo de nuevo.'
 const GENERIC = 'YouTube no respondió como se esperaba. Inténtalo de nuevo.'
 export const NEEDS_LOGIN_EDIT = 'Inicia sesión en YouTube (Mi cuenta) para agregar a tus listas'
+export const NEEDS_LOGIN_LIKE = 'Inicia sesión en YouTube (Mi cuenta) para dar Me gusta'
 export const NOT_EDITABLE = 'No puedes agregar a esa lista: no es tuya o no se puede editar. Elige una de tus playlists.'
 const ACCESS_RE = /\b(400|401|403)\b|forbidden|permission|not allowed|not authorized|unauthori[sz]ed/i
 const NOT_FOUND = 'No encontré ese contenido en YouTube (puede ser privado, eliminado o no estar disponible).'
@@ -396,6 +397,26 @@ export class YtCatalog {
         if (/signed in/i.test(message)) throw new YtCatalogError(NEEDS_LOGIN_EDIT)
         if (NETWORK_RE.test(message)) throw friendlyError(error)
         if (ACCESS_RE.test(message)) throw new YtCatalogError(NOT_EDITABLE)
+        throw friendlyError(error)
+      }
+    })
+  }
+
+  /**
+   * "Me gusta" a un video con la cuenta de YouTube (cliente principal de InnerTube, el mismo que
+   * usa el resto del catálogo). Es idempotente en YouTube; no hay "quitar" desde la app.
+   */
+  like(videoId: unknown): Promise<void> {
+    return this.run(async () => {
+      if (!isVideoId(videoId)) throw new YtCatalogError('Video de YouTube no válido')
+      if (!(await this.loggedIn())) throw new YtCatalogError(NEEDS_LOGIN_LIKE)
+      const yt = await this.yt()
+      try {
+        await withTimeout(yt.interact.like(videoId))
+      } catch (error) {
+        if (error instanceof YtCatalogError) throw error
+        const message = error instanceof Error ? `${error.name} ${error.message}` : String(error)
+        if (/signed in/i.test(message) || /\b(401|403)\b/.test(message)) throw new YtCatalogError(NEEDS_LOGIN_LIKE)
         throw friendlyError(error)
       }
     })

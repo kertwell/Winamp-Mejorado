@@ -116,3 +116,18 @@ export function isValidSize(value: unknown): value is Size {
     height > 0
   )
 }
+
+/**
+ * Parte de un menú de Webamp que debe caber en la ventana: se recorta para que no empuje el origen
+ * (arriba/izquierda de las ventanas) y solo agrande la caja hacia la derecha y abajo. `null` si el
+ * menú queda del todo antes del origen o no tiene tamaño.
+ */
+export function menuExtent(menu: Rect, origin: Point): Rect | null {
+  if (menu.width <= 0 || menu.height <= 0) return null
+  const left = Math.max(menu.x, origin.x)
+  const top = Math.max(menu.y, origin.y)
+  const right = menu.x + menu.width
+  const bottom = menu.y + menu.height
+  if (right <= left || bottom <= top) return null
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}

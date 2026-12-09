@@ -24,6 +24,7 @@ import {
   YtCatalog
 } from './youtube/catalog'
 import { isVideoId, YtPlayerWindow } from './youtube/player'
+import { sanitizeEq } from '@shared/equalizer'
 import { startRemoteServer } from './remote'
 import { SmtcBridge } from './remote/smtcBridge'
 import { validateAppSeek, validateAppSend } from '@shared/appRemote'
@@ -57,6 +58,10 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:set-video-mode', (event, on: unknown) => {
     if (!fromMain(event)) return
     if (typeof on === 'boolean') settings.update({ videoMode: on })
+  })
+  ipcMain.handle('settings:set-mono-mode', (event, on: unknown) => {
+    if (!fromMain(event)) return
+    if (typeof on === 'boolean') settings.update({ monoMode: on })
   })
   ipcMain.handle('skins:search', (event, query: unknown) => (fromMain(event) ? searchSkins(query) : []))
   ipcMain.handle('skins:import', (event, data: unknown) => {
@@ -97,6 +102,7 @@ app.whenReady().then(() => {
   const yt = new YtPlayerWindow({
     loadVideoWindow: () => settings.get().videoWindow,
     saveVideoWindow: (videoWindow) => settings.update({ videoWindow }),
+    blockAds: () => settings.get().blockAds,
     // Primera vez (o monitor guardado desconectado): en el monitor de la ventana principal.
     preferredBounds: () => (win.isDestroyed() ? undefined : win.getBounds())
   })
@@ -121,6 +127,23 @@ app.whenReady().then(() => {
   ipcMain.handle('yt:stop', ytCall(() => yt.stop()))
   ipcMain.handle('yt:seek', ytCall(async (positionMs: unknown) => yt.seek(Math.max(0, finite(positionMs, 'Posición')))))
   ipcMain.handle('yt:set-volume', ytCall(async (volume: unknown) => yt.setVolume(finite(volume, 'Volumen'))))
+  // Ecualizador, balance y mono de Webamp → audio de YouTube (validados: dB ±12, balance -1..1,
+  // mono booleano; no abre la página).
+  ipcMain.handle(
+    'yt:set-eq',
+    ytCall(async (eq: unknown) => {
+      const valid = sanitizeEq(eq)
+      if (!valid) throw new Error('Ecualizador no válido')
+      await yt.setEq(valid)
+    })
+  )
+  // Título del tema en la barra de la ventana de video (texto validado y recortado en el reproductor).
+  ipcMain.handle(
+    'yt:set-video-title',
+    ytCall(async (title: unknown) => {
+      yt.setVideoTitle(title)
+    })
+  )
   ipcMain.handle('yt:video-show', ytCall(() => yt.showVideo()))
   ipcMain.handle('yt:video-hide', ytCall(() => yt.hideVideo()))
   // Mostrar/ocultar la ventana de video (también la X del usuario) se avisa al renderer principal.
@@ -141,6 +164,7 @@ app.whenReady().then(() => {
   ipcMain.handle('yt:search', ytData((query: unknown) => catalog.search(validQuery(query))))
   ipcMain.handle('yt:user-playlists', ytData(() => catalog.userPlaylists()))
   ipcMain.handle('yt:add-to-playlist', ytData((playlistId: unknown, videoId: unknown) => catalog.addToPlaylist(playlistId, videoId)))
+  ipcMain.handle('yt:like', ytData((videoId: unknown) => catalog.like(videoId)))
   ipcMain.handle('yt:collection-tracks', ytData((id: unknown) => catalog.collectionTracks(validCollectionId(id))))
   ipcMain.handle('yt:liked-tracks', ytData(() => catalog.likedTracks()))
   ipcMain.handle('yt:account-status', ytData(async () => ({ loggedIn: await catalog.loggedIn() })))

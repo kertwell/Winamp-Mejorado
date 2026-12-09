@@ -3,6 +3,7 @@ import type { YtTrackMetaMap } from './playlist'
 import type { DownloadFormat, DownloadJob } from './download'
 import type { AppCommand, AppSession, AppTarget } from './appRemote'
 import type { SpotifyPlaylist, SpotifyTrack } from './spotify'
+import type { EqSettings } from './equalizer'
 
 /** Ajustes persistentes (`userData/settings.json`). */
 export interface Settings {
@@ -20,6 +21,10 @@ export interface Settings {
   downloadDir?: string
   /** Client ID de la app de desarrollador de Spotify del usuario (32 alfanuméricos, `isClientId`). */
   spotifyClientId?: string
+  /** Modo mono (L+R a los dos canales) para el audio local y de YouTube. */
+  monoMode?: boolean
+  /** Bloquear anuncios de YouTube (peticiones publicitarias + omitir/acelerar anuncios). Por defecto activo. */
+  blockAds?: boolean
 }
 
 /**
@@ -71,6 +76,8 @@ export interface Api {
   setSkin(url: string | undefined): Promise<void>
   /** Guarda el interruptor VIDEO. */
   setVideoMode(on: boolean): Promise<void>
+  /** Guarda el modo mono (`Settings.monoMode`). */
+  setMonoMode(on: boolean): Promise<void>
   /** Busca skins clásicas en el Skin Museum; sin conexión devuelve []. */
   searchSkins(query: string): Promise<MuseumSkin[]>
   /** Guarda un .wsz local en la caché y devuelve su URL `skin://`. */
@@ -110,6 +117,8 @@ export interface Api {
   ytSeek(positionMs: number): Promise<void>
   /** Volumen 0..1. */
   ytSetVolume(volume: number): Promise<void>
+  /** Ecualizador (dB, ±12), balance (-1..1) y mono para el audio de YouTube: se aplican en la página oculta (no la abre). */
+  ytSetEq(eq: EqSettings): Promise<void>
   /**
    * Estado del reproductor cada ~500 ms mientras haya al menos un suscriptor. Devuelve la
    * función para darse de baja (el sondeo se detiene cuando no queda nadie escuchando).
@@ -120,6 +129,8 @@ export interface Api {
    * doble clic o F11 = pantalla completa). Lo crea si aún no existe. La música no se corta. No
    * toma el foco: el teclado sigue en la ventana principal.
    */
+  /** Título del tema para la barra de la ventana de video. */
+  ytSetVideoTitle(title: string): Promise<void>
   ytVideoShow(): Promise<void>
   /** Oculta la ventana de video (la música sigue). */
   ytVideoHide(): Promise<void>
@@ -135,6 +146,8 @@ export interface Api {
   ytUserPlaylists(): Promise<YtCollection[]>
   /** Agrega un video al final de una playlist propia en YouTube (pide sesión). Rechaza con un mensaje en español. */
   ytAddToPlaylist(playlistId: string, videoId: string): Promise<void>
+  /** Da "Me gusta" al video en la cuenta de YouTube (necesita sesión). */
+  ytLike(videoId: string): Promise<void>
   /** Temas de una playlist, álbum (`MPREb_…`) o mix. */
   ytCollectionTracks(id: string): Promise<YtTrack[]>
   /** Temas con "Me gusta" (pide sesión). */

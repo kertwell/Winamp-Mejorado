@@ -1,7 +1,10 @@
 import { BrowserWindow, screen, session as sessions, type Session, type WebContents } from 'electron'
+import { DEFAULT_VIDEO_TITLE, videoWindowTitle } from '@shared/videoTitle'
 import type { Rect } from '@shared/layout'
 import type { VideoWindowSettings, YtPlayerState } from '@shared/types'
 import { videoIdFromYtUrl, ytUrl } from '@shared/youtube'
+import { buildEqScript, eqApplyDone, type EqSettings } from '@shared/equalizer'
+import { adBlockEnabled, AD_SKIP_INTERVAL_MS, buildAdRestoreScript, buildAdSkipScript, isAdRequest } from './adblock'
 import {
   fitToWorkAreas,
   NO_VIDEO_CSS,
@@ -239,7 +242,7 @@ const COVERS_SCRIPT = `(() => {
 })()`
 
 /** Título fijo de la ventana de video (la página no lo cambia). */
-const VIDEO_TITLE = 'Winap-Mejorado — Video'
+const VIDEO_TITLE = DEFAULT_VIDEO_TITLE
 /** Espera antes de guardar posición/tamaño tras mover o redimensionar (no se escribe por pixel). */
 const SAVE_DEBOUNCE_MS = 500
 
@@ -249,6 +252,8 @@ export interface YtPlayerOptions {
   saveVideoWindow?: (value: VideoWindowSettings) => void
   /** Bounds (DIP) de la ventana principal: la ventana de video se abre por primera vez en ese monitor. */
   preferredBounds?: () => Rect | undefined
+  /** `Settings.blockAds` (por defecto activo): cancela peticiones publicitarias de la sesión. */
+  blockAds?: () => unknown
 }
 
 /** User-agent de Chrome normal, sin el token "Electron/…". */
@@ -413,6 +418,15 @@ export class YtPlayerWindow {
   private labelBusy = false
   private saveTimer: NodeJS.Timeout | undefined
   private readonly videoListeners = new Set<(visible: boolean) => void>()
+  /** Hay un anuncio en curso y `adTimer` intenta omitirlo cada `AD_SKIP_INTERVAL_MS` (solo durante anuncios). */
+  private adActive = false
+  private adTimer: NodeJS.Timeout | undefined
+  private adBusy = false
+  /** Último EQ pedido por el renderer (en dB); se aplica en la página en cada carga/tema. */
+  private eq: EqSettings | undefined
+  /** `generación|videoId` donde ya quedó aplicado `eq` (vacío = aplicar en el próximo muestreo). */
+  private eqApplied = ''
+  private eqBusy = false
 
   constructor(private readonly options: YtPlayerOptions = {}) {
     this.session.setUserAgent(chromeUserAgent())
@@ -427,6 +441,16 @@ export class YtPlayerWindow {
       )
       headers['User-Agent'] = FIREFOX_USER_AGENT
       callback({ requestHeaders: headers })
+    })
+    // Publicidad: solo hosts publicitarios inequívocos (ver adblock.ts); no toca el login de Google.
+    this.session.webRequest.onBeforeRequest((details, callback) => {
+      let block = false
+      try {
+        block = adBlockEnabled(this.options.blockAds?.()) && isAdRequest(details.url)
+      } catch {
+        block = false
+      }
+      callback({ cancel: block })
     })
     // Reproducir no necesita ningún permiso: el autoplay con sonido lo da `autoplayPolicy` (no es
     // un permiso) y la salida de audio por defecto no se pide. Se niega todo (cámara, micrófono,
@@ -475,6 +499,15 @@ export class YtPlayerWindow {
     }
   }
 
+  /** Título actual de la ventana de video (el tema que suena); se reaplica si la ventana se recrea. */
+  private videoTitle = VIDEO_TITLE
+
+  /** Pone el título del tema en la barra de la ventana de video (la página no lo cambia). */
+  setVideoTitle(raw: unknown): void {
+    this.videoTitle = videoWindowTitle(raw)
+    if (this.window && !this.window.isDestroyed()) this.window.setTitle(this.videoTitle)
+  }
+
   private create(): BrowserWindow {
     const saved = this.savedVideoWindow()
     const bounds = fitToWorkAreas(saved, this.workAreas(), VIDEO_DEFAULT_SIZE)
@@ -484,7 +517,7 @@ export class YtPlayerWindow {
       ...bounds,
       minWidth: VIDEO_MIN_SIZE.width,
       minHeight: VIDEO_MIN_SIZE.height,
-      title: VIDEO_TITLE,
+      title: this.videoTitle,
       backgroundColor: '#000000',
       resizable: true,
       fullscreenable: true,
@@ -809,6 +842,39 @@ export class YtPlayerWindow {
     return this.ifOpen(`p.setVolume(${this.volume}); if (${this.volume} > 0 && p.isMuted()) p.unMute()`)
   }
 
+  /**
+   * Ecualizador, balance y mono para el audio de YouTube (ver `@shared/equalizer`): se recuerda y se aplica en la
+   * página si está abierta (no la crea). Se vuelve a aplicar solo en cada página nueva o tema
+   * nuevo desde el sondeo (`tick`).
+   */
+  async setEq(eq: EqSettings): Promise<void> {
+    this.eq = eq
+    this.eqApplied = ''
+    if (this.loaded) await this.applyEq()
+  }
+
+  /** Aplica `eq` en la página actual (sin solaparse; nunca rechaza). */
+  private async applyEq(): Promise<void> {
+    const eq = this.eq
+    if (!eq || this.eqBusy || !this.loaded) return
+    this.eqBusy = true
+    const key = `${this.generation}|${this.current}`
+    try {
+      let timer: NodeJS.Timeout | undefined
+      const timeout = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), STATUS_TIMEOUT_MS)))
+      const result = await Promise.race([this.run<unknown>(buildEqScript(eq)).catch(() => null), timeout])
+      clearTimeout(timer)
+      if (this.eq !== eq) return // llegó otro EQ mientras tanto: lo aplica el próximo muestreo
+      if (eqApplyDone(result)) {
+        this.eqApplied = key
+        const r = result as { ok?: boolean; reason?: string }
+        if (r.ok !== true) console.error('Ecualizador de YouTube no disponible:', r.reason)
+      }
+    } finally {
+      this.eqBusy = false
+    }
+  }
+
   /** Estado actual, o `null` si el reproductor no está abierto/listo. */
   async status(): Promise<YtPlayerState | null> {
     if (!this.ready) return null
@@ -844,6 +910,51 @@ export class YtPlayerWindow {
   private stopPolling(): void {
     if (this.timer != null) clearInterval(this.timer)
     this.timer = undefined
+    this.stopAdSkipper()
+  }
+
+  /**
+   * Omitidor de anuncios: arranca un intervalo corto (solo mientras `ad` es true) que pulsa
+   * "Omitir" en cuanto aparece y, de respaldo, silencia/acelera/salta el anuncio. Al terminar el
+   * anuncio se detiene y restaura mute y velocidad. Fuera de anuncios no corre nada.
+   */
+  private updateAdSkipper(ad: boolean): void {
+    if (ad && !this.adActive) {
+      this.adActive = true
+      void this.skipAdStep()
+      this.adTimer = setInterval(() => void this.skipAdStep(), AD_SKIP_INTERVAL_MS)
+    } else if (!ad && this.adActive) {
+      this.stopAdSkipper()
+    }
+  }
+
+  private stopAdSkipper(): void {
+    if (this.adTimer != null) clearInterval(this.adTimer)
+    this.adTimer = undefined
+    if (!this.adActive) return
+    this.adActive = false
+    void this.runWithTimeout(buildAdRestoreScript())
+  }
+
+  private async skipAdStep(): Promise<void> {
+    if (this.adBusy || !this.window || this.window.isDestroyed()) return
+    this.adBusy = true
+    try {
+      await this.runWithTimeout(buildAdSkipScript())
+    } finally {
+      this.adBusy = false
+    }
+  }
+
+  /** `run` con el mismo tope que el sondeo; nunca rechaza. */
+  private async runWithTimeout(script: string): Promise<void> {
+    let timer: NodeJS.Timeout | undefined
+    const timeout = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), STATUS_TIMEOUT_MS)))
+    try {
+      await Promise.race([this.run<unknown>(script).catch(() => null), timeout])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   private push(state: YtPlayerState): void {
@@ -859,8 +970,12 @@ export class YtPlayerWindow {
     try {
       const state = await this.status()
       if (state) {
+        this.updateAdSkipper(state.ad)
         this.push(state)
         void this.updateNoVideoLabel(state)
+        // Página nueva (recarga) o tema nuevo: el grafo del EQ puede no existir; se reaplica. Con un
+        // EQ plano y sin grafo el script no crea nada (sin coste ni riesgo).
+        if (this.eq && this.eqApplied !== `${this.generation}|${this.current}`) void this.applyEq()
       }
     } finally {
       this.polling = false

@@ -24,9 +24,10 @@ import type { VideoSourceInfo } from './videoToggle'
  *   el grafo de Web Audio con EQ, preamp, balance y analizador).
  *
  * Límites: el audio de YouTube sale de otra ventana, fuera del grafo de Web Audio de Webamp, así
- * que el ecualizador, el preamp, el balance y el visualizador no le afectan (el visualizador se
- * queda quieto con YouTube; el video, si lo hay, se ve en su propia ventana —interruptor VIDEO,
- * Fase 4—). El volumen sí: se pasa a `ytSetVolume`.
+ * que el balance y el visualizador no le afectan (el visualizador se queda quieto con YouTube; el
+ * video, si lo hay, se ve en su propia ventana —interruptor VIDEO, Fase 4—). El volumen sí: se pasa
+ * a `ytSetVolume`. El ecualizador y el preamp también, pero por otra vía: `youtubeEq.ts` monta un
+ * grafo equivalente dentro de la página de YouTube (ver `@shared/equalizer`).
  */
 
 export type YtAction = 'none' | 'ended' | 'error'
@@ -74,8 +75,21 @@ export function endedByHandoff(loadedId: string, last: YtPlayerState | null, cur
  * Lo que se informa al interruptor VIDEO: YouTube detenido (`halted`: STOP del usuario, o fin de la
  * lista / Siguiente en el último tema) cuenta como `other`, así la ventana de video se oculta.
  */
-export function sourceInfo(s: { youtube: boolean; halted: boolean; hasVideo: boolean; playing: boolean }): VideoSourceInfo {
-  return { source: s.youtube && !s.halted ? 'yt' : 'other', hasVideo: s.youtube && s.hasVideo, playing: s.playing }
+export function sourceInfo(s: {
+  youtube: boolean
+  halted: boolean
+  hasVideo: boolean
+  playing: boolean
+  videoKnown?: boolean
+  videoId?: string
+}): VideoSourceInfo {
+  return {
+    source: s.youtube && !s.halted ? 'yt' : 'other',
+    hasVideo: s.youtube && s.hasVideo,
+    playing: s.playing,
+    videoKnown: s.youtube && s.videoKnown === true,
+    videoId: s.videoId ?? ''
+  }
 }
 
 /**
@@ -173,10 +187,13 @@ export function installYouTubeMedia(
   // si el tema propio tiene video y si suena. Solo se avisa cuando algo cambia.
   let halted = false // Webamp en STOP con YouTube como origen
   let hasVideo = false
+  // `hasVideo` solo es fiable tras la primera muestra del tema actual (hasta entonces se conserva el
+  // del anterior para no parpadear): el aviso "sin video" espera a `videoKnown`.
+  let videoKnown = false
   let publishedKey = ''
   const publish = (): void => {
-    const info = sourceInfo({ youtube, halted, hasVideo, playing })
-    const key = `${info.source}|${info.hasVideo}|${info.playing}`
+    const info = sourceInfo({ youtube, halted, hasVideo, playing, videoKnown, videoId })
+    const key = `${info.source}|${info.hasVideo}|${info.playing}|${info.videoKnown}|${info.videoId}`
     if (key === publishedKey) return
     publishedKey = key
     onSource?.(info)
@@ -233,7 +250,7 @@ export function installYouTubeMedia(
     youtube = false
     accepting = false
     wantPlaying = playing = false
-    hasVideo = halted = false
+    hasVideo = halted = videoKnown = false
     clearTimers()
     setWaiting(false)
     unsubscribe?.()
@@ -257,6 +274,7 @@ export function installYouTubeMedia(
     setWaiting(false)
     playing = false
     hasVideo = false
+    videoKnown = false
     publish()
     notify(`No se pudo reproducir "${title}": ${reason}`)
     const skip = allowSkip && wantPlaying && ++failures <= MAX_AUTO_SKIPS
@@ -313,6 +331,7 @@ export function installYouTubeMedia(
     const action = nextAction(last, cur)
     last = cur
     hasVideo = cur.state !== 'error' && cur.hasVideo
+    videoKnown = cur.state !== 'error'
     if (cur.state === 'error') {
       if (action === 'error') {
         const mine = token
@@ -362,8 +381,11 @@ export function installYouTubeMedia(
     currentUrl = url
     failed = started = foreignStopped = false
     halted = false // hasVideo se conserva hasta la primera muestra del tema nuevo: sin parpadeo entre temas con video
+    videoKnown = false
     videoId = videoIdFromYtUrl(url) ?? ''
     title = currentTitle()
+    // La ventana de video muestra el título del tema en su barra (no es crítico si falla).
+    void window.api.ytSetVideoTitle(title).catch(() => undefined)
     accepting = false
     wantPlaying = autoPlay
     lastSampleAt = performance.now()

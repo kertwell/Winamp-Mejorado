@@ -17,6 +17,21 @@ export interface VideoSourceInfo {
   /** El tema actual de YouTube tiene video propio (no es solo audio). */
   hasVideo: boolean
   playing: boolean
+  /** `hasVideo` ya se midió en el tema actual (no es el valor heredado del anterior). */
+  videoKnown?: boolean
+  /** Id del video de YouTube actual (para avisar una sola vez por tema). */
+  videoId?: string
+}
+
+/**
+ * ¿Hay que avisar "Este tema no tiene video"? Con el interruptor encendido, un tema de YouTube
+ * medido como solo audio y que no se avisó ya. Devuelve el id a recordar, o null.
+ */
+export function noVideoNoticeFor(videoMode: boolean, info: VideoSourceInfo, lastNoticed: string): string | null {
+  if (!videoMode || info.source !== 'yt' || info.videoKnown !== true || info.hasVideo) return null
+  const id = info.videoId ?? ''
+  if (id === '' || id === lastNoticed) return null
+  return id
 }
 
 export const VIDEO_KEY_LABEL = 'Ctrl+Shift+V'
@@ -119,6 +134,8 @@ export interface VideoToggleDeps {
   feed: { subscribe(cb: (info: VideoSourceInfo) => void): () => void }
   /** Dónde poner el botón. */
   parent?: HTMLElement
+  /** Aviso breve al usuario (p. ej. "Este tema no tiene video"). */
+  notify?: (message: string) => void
   debounceMs?: number
 }
 
@@ -154,7 +171,13 @@ export function installVideoToggle(deps: VideoToggleDeps): () => void {
     debounceMs: deps.debounceMs,
     onClosedByUser: () => setMode(false)
   })
+  let lastNoticed = ''
   const refresh = (): void => {
+    const noticeId = noVideoNoticeFor(videoMode, info, lastNoticed)
+    if (noticeId !== null) {
+      lastNoticed = noticeId
+      deps.notify?.('Este tema no tiene video (solo audio)')
+    }
     button.setAttribute('aria-pressed', String(videoMode))
     button.classList.toggle('on', videoMode)
     button.title = `Ventana de video: ${videoMode ? 'activada' : 'desactivada'} (${VIDEO_KEY_LABEL})`

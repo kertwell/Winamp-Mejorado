@@ -22,11 +22,25 @@ export function isAppUrl(target: string, appUrl: string): boolean {
   return t.origin === app.origin
 }
 
-/** URL a abrir en el navegador del sistema, o `null` si no es `https:` válida. */
+/** Repositorio de Winap-Mejorado: a donde llevan el logo y el "Webamp..." del menú. */
+export const REPO_URL = 'https://github.com/kertwell/Winamp-Mejorado'
+
+/** Los enlaces propios de Webamp (logo, menú "Webamp...") apuntan a su sitio o a su repositorio. */
+function isWebampOwnLink(parsed: URL): boolean {
+  const host = parsed.hostname.toLowerCase()
+  if (host === 'webamp.org' || host === 'www.webamp.org') return true
+  return host === 'github.com' && /^\/captbaritone\/webamp(\/|$)/i.test(parsed.pathname)
+}
+
+/**
+ * URL a abrir en el navegador del sistema, o `null` si no es `https:` válida. Los enlaces propios
+ * de Webamp se reemplazan por el repositorio de este proyecto.
+ */
 export function externalUrlToOpen(url: string): string | null {
   try {
     const parsed = new URL(url)
-    return parsed.protocol === 'https:' ? parsed.href : null
+    if (parsed.protocol !== 'https:') return null
+    return isWebampOwnLink(parsed) ? REPO_URL : parsed.href
   } catch {
     return null
   }

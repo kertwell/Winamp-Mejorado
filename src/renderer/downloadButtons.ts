@@ -29,7 +29,7 @@ export interface ButtonLabel {
 
 /** Texto, ayuda y estado visual del botón según el último trabajo del tema. */
 export function buttonLabel(job: DownloadJob | undefined): ButtonLabel {
-  if (!job || job.status === 'cancelled') return { text: '↓', title: 'Descargar (mp3 / mp4) o agregar a una lista de YouTube', state: 'idle' }
+  if (!job || job.status === 'cancelled') return { text: '↓', title: 'Descargar (mp3 / mp4)', state: 'idle' }
   switch (job.status) {
     case 'downloading':
       return { text: `${Math.round(job.percent)}%`, title: `Descargando ${job.format.toUpperCase()}…`, state: 'busy' }
@@ -50,8 +50,28 @@ export function needsTracks(indexes: ReadonlyArray<number | null>): boolean {
 /** Separación mínima entre recorridos de la lista (agrupa ráfagas de cambios y de porcentajes). */
 export const SCAN_THROTTLE_MS = 150
 
-/** Tercer elemento del menú ↓ de cada tema yt://. */
 export const ADD_TO_PLAYLIST_LABEL = 'A lista de YouTube…'
+export const LIKE_LABEL = 'Me gusta'
+export const ADD_BUTTON_TITLE = 'Agregar: Me gusta o una lista de YouTube'
+
+export type MenuKind = 'download' | 'add'
+export type MenuAction = 'mp3' | 'mp4' | 'like' | 'playlist'
+export interface MenuItem {
+  action: MenuAction
+  label: string
+}
+
+/**
+ * Elementos de cada menú: ↓ solo descarga (MP3 / MP4); + ofrece "Me gusta" y "A lista de YouTube…"
+ * (cada uno solo si hay manejador para él).
+ */
+export function menuItems(kind: MenuKind, available: { like: boolean; playlist: boolean } = { like: true, playlist: true }): MenuItem[] {
+  if (kind === 'download') return [{ action: 'mp3', label: 'MP3' }, { action: 'mp4', label: 'MP4' }]
+  const items: MenuItem[] = []
+  if (available.like) items.push({ action: 'like', label: LIKE_LABEL })
+  if (available.playlist) items.push({ action: 'playlist', label: ADD_TO_PLAYLIST_LABEL })
+  return items
+}
 
 const TITLES_SELECTOR = '.playlist-track-titles'
 
@@ -63,6 +83,7 @@ export function installDownloadButtons(
   webamp: Webamp,
   onChoose: (videoId: string, title: string, format: DownloadFormat) => void,
   onAddToPlaylist: ((videoId: string, title: string) => void) | undefined,
+  onLike: ((videoId: string, title: string) => void) | undefined,
   api: Pick<Window['api'], 'dlList' | 'onDlChange'> = window.api
 ): (() => void) & { forgetFinished(): void } {
   /** Último trabajo recibido por videoId (cualquier formato). */
@@ -80,33 +101,23 @@ export function installDownloadButtons(
     if (hadFocus && menuReturnFocus?.isConnected) menuReturnFocus.focus()
     menuReturnFocus = null
   }
-  const openMenu = (button: HTMLElement, videoId: string, title: string): void => {
+  const openMenu = (button: HTMLElement, kind: MenuKind, videoId: string, title: string): void => {
     closeMenu()
     menuReturnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     const box = document.createElement('div')
     box.className = 'dl-menu'
     const rect = button.getBoundingClientRect()
-    for (const format of ['mp3', 'mp4'] as const) {
+    for (const { action, label } of menuItems(kind, { like: !!onLike, playlist: !!onAddToPlaylist })) {
       const item = document.createElement('button')
       item.type = 'button'
-      item.textContent = format.toUpperCase()
+      item.textContent = label
       item.addEventListener('mousedown', (e) => e.stopPropagation())
       item.addEventListener('click', (e) => {
         e.stopPropagation()
         closeMenu()
-        onChoose(videoId, title, format)
-      })
-      box.append(item)
-    }
-    if (onAddToPlaylist) {
-      const item = document.createElement('button')
-      item.type = 'button'
-      item.textContent = ADD_TO_PLAYLIST_LABEL
-      item.addEventListener('mousedown', (e) => e.stopPropagation())
-      item.addEventListener('click', (e) => {
-        e.stopPropagation()
-        closeMenu()
-        onAddToPlaylist(videoId, title)
+        if (action === 'mp3' || action === 'mp4') onChoose(videoId, title, action)
+        else if (action === 'like') onLike?.(videoId, title)
+        else onAddToPlaylist?.(videoId, title)
       })
       box.append(item)
     }
@@ -125,10 +136,14 @@ export function installDownloadButtons(
     if (button.dataset['state'] !== label.state) button.dataset['state'] = label.state
   }
 
-  const makeButton = (): HTMLButtonElement => {
+  const makeButton = (kind: MenuKind): HTMLButtonElement => {
     const button = document.createElement('button')
     button.type = 'button'
-    button.className = 'dl-btn'
+    button.className = kind === 'add' ? 'dl-btn add-btn' : 'dl-btn'
+    if (kind === 'add') {
+      button.textContent = '+'
+      button.title = ADD_BUTTON_TITLE
+    }
     // Que Webamp no seleccione ni reproduzca la fila por culpa del botón.
     const stop = (e: Event): void => e.stopPropagation()
     button.addEventListener('mousedown', stop)
@@ -136,7 +151,7 @@ export function installDownloadButtons(
     button.addEventListener('click', (e) => {
       e.stopPropagation()
       const videoId = button.dataset['videoId']
-      if (videoId) openMenu(button, videoId, button.dataset['title'] ?? videoId)
+      if (videoId) openMenu(button, kind, videoId, button.dataset['title'] ?? videoId)
     })
     return button
   }
@@ -155,18 +170,29 @@ export function installDownloadButtons(
     for (const { row, index } of rows) {
       const track = index == null ? undefined : tracks[index]
       const videoId = track?.url ? videoIdFromYtUrl(track.url) : null
-      let button = row.querySelector<HTMLButtonElement>(':scope > .dl-btn')
+      let button = row.querySelector<HTMLButtonElement>(':scope > .dl-btn:not(.add-btn)')
+      let addButton = row.querySelector<HTMLButtonElement>(':scope > .add-btn')
+      const wantAdd = !!onLike || !!onAddToPlaylist
       if (!videoId || !track) {
         button?.remove()
+        addButton?.remove()
         continue
       }
+      const title = track.title || track.defaultName || videoId
       if (!button) {
-        button = makeButton()
+        button = makeButton('download')
         row.append(button)
       }
       button.dataset['videoId'] = videoId
-      button.dataset['title'] = track.title || track.defaultName || videoId
+      button.dataset['title'] = title
       paint(button, videoId)
+      if (!wantAdd) continue
+      if (!addButton) {
+        addButton = makeButton('add')
+        row.append(addButton)
+      }
+      addButton.dataset['videoId'] = videoId
+      addButton.dataset['title'] = title
     }
   }
   const schedule = (): void => {

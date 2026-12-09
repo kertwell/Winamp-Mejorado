@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createVideoDriver, createSourceFeed, isEditableTarget, wantVideoWindow, type VideoSourceInfo } from './videoToggle'
+import { noVideoNoticeFor, createVideoDriver, createSourceFeed, isEditableTarget, wantVideoWindow, type VideoSourceInfo } from './videoToggle'
 
 describe('wantVideoWindow', () => {
   const base = { videoMode: true, source: 'yt' as const, hasVideo: true, playing: true }
@@ -149,5 +149,22 @@ describe('isEditableTarget (Ctrl+Shift+V no se usa al escribir)', () => {
     expect(isEditableTarget({ tagName: 'BUTTON' })).toBe(false)
     expect(isEditableTarget({ tagName: 'INPUT', type: 'checkbox' })).toBe(false)
     expect(isEditableTarget({ tagName: 'DIV', isContentEditable: false })).toBe(false)
+  })
+})
+describe('noVideoNoticeFor', () => {
+  const audioOnly: VideoSourceInfo = { source: 'yt', hasVideo: false, playing: true, videoKnown: true, videoId: 'abcdefghijk' }
+  it('avisa con el interruptor encendido y un tema solo audio ya medido', () => {
+    expect(noVideoNoticeFor(true, audioOnly, '')).toBe('abcdefghijk')
+  })
+  it('una sola vez por tema', () => {
+    expect(noVideoNoticeFor(true, audioOnly, 'abcdefghijk')).toBeNull()
+    expect(noVideoNoticeFor(true, { ...audioOnly, videoId: 'zzzzzzzzzzz' }, 'abcdefghijk')).toBe('zzzzzzzzzzz')
+  })
+  it('no avisa si el interruptor está apagado, el tema tiene video, no está medido o no es de YouTube', () => {
+    expect(noVideoNoticeFor(false, audioOnly, '')).toBeNull()
+    expect(noVideoNoticeFor(true, { ...audioOnly, hasVideo: true }, '')).toBeNull()
+    expect(noVideoNoticeFor(true, { ...audioOnly, videoKnown: false }, '')).toBeNull()
+    expect(noVideoNoticeFor(true, { ...audioOnly, source: 'other' }, '')).toBeNull()
+    expect(noVideoNoticeFor(true, { ...audioOnly, videoId: '' }, '')).toBeNull()
   })
 })

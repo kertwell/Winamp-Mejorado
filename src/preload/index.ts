@@ -24,6 +24,7 @@ const api: Api = {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSkin: (url) => ipcRenderer.invoke('settings:set-skin', url),
   setVideoMode: (on) => ipcRenderer.invoke('settings:set-video-mode', on),
+  setMonoMode: (on) => ipcRenderer.invoke('settings:set-mono-mode', on),
   searchSkins: (query) => ipcRenderer.invoke('skins:search', query),
   importSkinFile: (data) => ipcRenderer.invoke('skins:import', data),
   pickFiles: () => ipcRenderer.invoke('library:pick-files'),
@@ -41,6 +42,8 @@ const api: Api = {
   ytStop: () => ipcRenderer.invoke('yt:stop'),
   ytSeek: (positionMs) => ipcRenderer.invoke('yt:seek', positionMs),
   ytSetVolume: (volume) => ipcRenderer.invoke('yt:set-volume', volume),
+  ytSetEq: (eq) =>
+    ipcRenderer.invoke('yt:set-eq', { on: eq.on, preamp: eq.preamp, bands: [...eq.bands], balance: eq.balance, mono: eq.mono }),
   onYtState: (cb) => {
     const listener = (_event: IpcRendererEvent, state: YtPlayerState): void => cb(state)
     ipcRenderer.on('yt:state', listener)
@@ -54,6 +57,7 @@ const api: Api = {
       if (--ytSubscribers === 0) ipcRenderer.send('yt:subscribe', false)
     }
   },
+  ytSetVideoTitle: (title) => invokeClean('yt:set-video-title', title),
   ytVideoShow: () => invokeClean('yt:video-show'),
   ytVideoHide: () => invokeClean('yt:video-hide'),
   onYtVideoVisible: (cb) => {
@@ -65,6 +69,7 @@ const api: Api = {
   ytSearch: (query) => invokeClean('yt:search', query),
   ytUserPlaylists: () => invokeClean('yt:user-playlists'),
   ytAddToPlaylist: (playlistId, videoId) => invokeClean('yt:add-to-playlist', playlistId, videoId),
+  ytLike: (videoId) => invokeClean('yt:like', videoId),
   ytCollectionTracks: (id) => invokeClean('yt:collection-tracks', id),
   ytLikedTracks: () => invokeClean('yt:liked-tracks'),
   ytAccountStatus: () => invokeClean('yt:account-status'),

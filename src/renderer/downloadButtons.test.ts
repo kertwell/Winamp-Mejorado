@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buttonLabel, needsTracks, rowIndexFromText } from './downloadButtons'
+import { ADD_TO_PLAYLIST_LABEL, LIKE_LABEL, buttonLabel, menuItems, needsTracks, rowIndexFromText } from './downloadButtons'
 import type { DownloadJob } from '@shared/download'
 
 const job = (p: Partial<DownloadJob>): DownloadJob => ({
@@ -59,5 +59,23 @@ describe('needsTracks', () => {
     expect(needsTracks([])).toBe(false)
     expect(needsTracks([null, null])).toBe(false)
     expect(needsTracks([null, 0])).toBe(true)
+  })
+})
+
+describe('menuItems', () => {
+  it('↓ solo ofrece MP3 y MP4', () => {
+    expect(menuItems('download').map((i) => i.label)).toEqual(['MP3', 'MP4'])
+    expect(menuItems('download', { like: false, playlist: false }).map((i) => i.action)).toEqual(['mp3', 'mp4'])
+  })
+  it('+ ofrece Me gusta y A lista de YouTube…', () => {
+    expect(menuItems('add').map((i) => i.label)).toEqual([LIKE_LABEL, ADD_TO_PLAYLIST_LABEL])
+    expect(LIKE_LABEL).toBe('Me gusta')
+  })
+  it('+ omite lo que no tiene manejador', () => {
+    expect(menuItems('add', { like: true, playlist: false }).map((i) => i.action)).toEqual(['like'])
+    expect(menuItems('add', { like: false, playlist: false })).toEqual([])
+  })
+  it('el botón ↓ ya no menciona listas de YouTube', () => {
+    expect(buttonLabel(undefined).title).not.toMatch(/YouTube/)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { externalUrlToOpen, isAppUrl } from './navigation'
+import { externalUrlToOpen, isAppUrl, REPO_URL } from './navigation'
 
 describe('isAppUrl', () => {
   const dev = 'http://localhost:5173/'
@@ -36,11 +36,24 @@ describe('isAppUrl', () => {
 
 describe('externalUrlToOpen', () => {
   it('solo deja pasar https', () => {
-    expect(externalUrlToOpen('https://webamp.org/about')).toBe('https://webamp.org/about')
+    expect(externalUrlToOpen('https://example.com/a?b=1')).toBe('https://example.com/a?b=1')
     expect(externalUrlToOpen('http://webamp.org/')).toBeNull()
     expect(externalUrlToOpen('file:///C:/Windows/System32/calc.exe')).toBeNull()
     expect(externalUrlToOpen('javascript:alert(1)')).toBeNull()
     expect(externalUrlToOpen('ms-settings:')).toBeNull()
     expect(externalUrlToOpen('')).toBeNull()
+  })
+
+  it('los enlaces propios de Webamp llevan al repositorio de Winap-Mejorado', () => {
+    expect(externalUrlToOpen('https://webamp.org/about')).toBe(REPO_URL)
+    expect(externalUrlToOpen('https://www.webamp.org/')).toBe(REPO_URL)
+    expect(externalUrlToOpen('https://github.com/captbaritone/webamp')).toBe(REPO_URL)
+    expect(externalUrlToOpen('https://github.com/captbaritone/webamp/issues/1')).toBe(REPO_URL)
+  })
+
+  it('no confunde dominios parecidos', () => {
+    expect(externalUrlToOpen('https://webamp.org.evil.com/')).toBe('https://webamp.org.evil.com/')
+    expect(externalUrlToOpen('https://github.com/captbaritone/webamp-other')).toBe('https://github.com/captbaritone/webamp-other')
+    expect(externalUrlToOpen('https://github.com/yt-dlp/yt-dlp')).toBe('https://github.com/yt-dlp/yt-dlp')
   })
 })

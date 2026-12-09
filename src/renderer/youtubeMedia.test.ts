@@ -113,7 +113,12 @@ describe('stoppedByWebamp (Siguiente en el último tema / fin de la lista)', () 
 describe('sourceInfo (interruptor VIDEO)', () => {
   const base = { youtube: true, halted: false, hasVideo: true, playing: true }
   it('YouTube sonando con video ⇒ yt', () => {
-    expect(sourceInfo(base)).toEqual({ source: 'yt', hasVideo: true, playing: true })
+    expect(sourceInfo(base)).toEqual({ source: 'yt', hasVideo: true, playing: true, videoKnown: false, videoId: '' })
+  })
+  it('pasa el id y si el video ya se midió (para el aviso "sin video")', () => {
+    expect(sourceInfo({ ...base, hasVideo: false, videoKnown: true, videoId: 'dQw4w9WgXcQ' })).toEqual({
+      source: 'yt', hasVideo: false, playing: true, videoKnown: true, videoId: 'dQw4w9WgXcQ'
+    })
   })
   it('fin de la lista (halted tras ended) ⇒ other: la ventana de video se oculta', () => {
     const ended = sourceInfo({ ...base, halted: true, playing: false })
@@ -121,7 +126,7 @@ describe('sourceInfo (interruptor VIDEO)', () => {
     expect(wantVideoWindow({ videoMode: true, ...ended })).toBe(false)
   })
   it('archivo local ⇒ other y sin video', () => {
-    expect(sourceInfo({ ...base, youtube: false })).toEqual({ source: 'other', hasVideo: false, playing: true })
+    expect(sourceInfo({ ...base, youtube: false })).toEqual({ source: 'other', hasVideo: false, playing: true, videoKnown: false, videoId: '' })
   })
 })
 describe('endedByHandoff', () => {
