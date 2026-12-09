@@ -1,0 +1,62 @@
+{
+  "name": "winap-mejorado",
+  "version": "0.1.0",
+  "description": "Reproductor estilo Winamp (Webamp) en Electron",
+  "main": "out/main/index.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "test": "vitest run",
+    "build:smtc": "node scripts/build-smtc.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "dist": "npm run build && electron-builder --win portable",
+    "icon": "powershell -NoProfile -File scripts/make-icon.ps1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "electron": "^44.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^5.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.0",
+    "vitest": "^5.1.2",
+    "webamp": "2.3.1"
+  },
+  "dependencies": {
+    "youtubei.js": "^18.3.0"
+  },
+  "build": {
+    "appId": "mx.winap.mejorado",
+    "productName": "Winap-Mejorado",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/smtc-helper",
+        "to": "smtc-helper"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signExecutable": false
+    },
+    "portable": {
+      "artifactName": "Winap-Mejorado.exe"
+    }
+  }
+}

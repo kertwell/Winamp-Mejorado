@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+.env
+*.log
+.superpowers/
+graphify-out/
+resources/smtc-helper/
+native/**/bin/
+native/**/obj/
+.claude/

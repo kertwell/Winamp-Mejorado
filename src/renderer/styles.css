@@ -1,0 +1,278 @@
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+/*
+ * Escenario grande y fijo: Webamp centra sus ventanas aquí y, al cambiar el tamaño de la
+ * ventana nativa, comprueba que quepan dentro de este nodo (no del viewport), así que nunca
+ * las reacomoda. fit.ts lo desplaza con `transform` para dejar las ventanas en el origen.
+ */
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2000px;
+  height: 2000px;
+  transform-origin: 0 0;
+}
+
+/* --- Arrastre nativo: barras de título (el sistema operativo mueve la ventana) --- */
+#webamp #title-bar,
+#webamp .equalizer-top,
+#webamp #equalizer-window.shade,
+#webamp .playlist-top,
+#webamp #playlist-window-shade,
+#webamp .gen-top {
+  -webkit-app-region: drag;
+}
+
+/* --- Botones y controles dentro de esas zonas: siguen siendo clicables --- */
+#webamp #title-bar > *,
+#webamp #main-window.shade .actions,
+#webamp #main-window.shade .actions *,
+#webamp #main-window.shade #eject,
+#webamp #main-window.shade #position,
+#webamp #eq-buttons,
+#webamp #eq-buttons *,
+#webamp #equalizer-volume,
+#webamp #equalizer-balance,
+#webamp #playlist-shade-button,
+#webamp #playlist-close-button,
+#webamp #playlist-resize-target,
+#webamp .gen-close,
+#webamp-context-menu,
+#webamp-context-menu * {
+  -webkit-app-region: no-drag;
+}
+
+/* --- Diálogo de skins (HTML propio, a pantalla completa dentro de la ventana) --- */
+#skin-dialog, #yt-dialog, #dl-dialog, #apps-dialog, #sp-dialog, #ytp-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  box-sizing: border-box;
+  background: #11131a;
+  color: #cfe;
+  font: 12px/1.3 'Segoe UI', sans-serif;
+  -webkit-app-region: no-drag;
+}
+#skin-dialog[hidden], #yt-dialog[hidden], #dl-dialog[hidden], #apps-dialog[hidden], #sp-dialog[hidden], #ytp-dialog[hidden] { display: none; }
+#skin-dialog .sd-bar, #yt-dialog .sd-bar, #dl-dialog .sd-bar, #apps-dialog .sd-bar, #sp-dialog .sd-bar, #ytp-dialog .sd-bar { display: flex; justify-content: space-between; align-items: center; letter-spacing: 1px; color: #0f0; }
+#skin-dialog button, #yt-dialog button, #dl-dialog button, #apps-dialog button, #sp-dialog button, #ytp-dialog button {
+  background: #1d2230; color: inherit; border: 1px solid #2c3550; border-radius: 3px; padding: 3px 8px; cursor: pointer;
+}
+#skin-dialog button:hover, #skin-dialog button:focus-visible, #yt-dialog button:hover:not(:disabled), #yt-dialog button:focus-visible { border-color: #0f0; outline: none; }
+#skin-dialog input[type='search'] {
+  background: #0a0c12; color: #fff; border: 1px solid #2c3550; border-radius: 3px; padding: 5px 8px; font: inherit;
+}
+#skin-dialog .sd-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+#skin-dialog .sd-status, #skin-dialog .sd-hint, #yt-dialog .sd-hint, #dl-dialog .sd-hint, #apps-dialog .sd-hint, #sp-dialog .sd-hint, #ytp-dialog .sd-hint { color: #8a9; font-size: 11px; }
+#skin-dialog .sd-grid {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; align-content: start;
+}
+#skin-dialog .sd-card { display: flex; flex-direction: column; gap: 3px; padding: 3px; text-align: left; }
+#skin-dialog .sd-card.active { border-color: #0f0; box-shadow: 0 0 0 1px #0f0; }
+#skin-dialog .sd-card img { width: 100%; aspect-ratio: 275 / 116; object-fit: cover; image-rendering: pixelated; background: #000; }
+#skin-dialog .sd-card span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+
+/* Botón discreto (aparece al pasar el ratón) en la barra de título de la ventana principal. */
+#skins-button {
+  position: fixed; left: 150px; top: 1px; z-index: 9000;
+  width: 40px; height: 11px; padding: 0; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  font: 8px/9px sans-serif; letter-spacing: 1px; color: #0f0; background: rgba(0, 0, 0, 0.75);
+  border: 1px solid #0f0; border-radius: 2px; cursor: pointer; opacity: 0; transition: opacity 0.12s;
+  -webkit-app-region: no-drag;
+}
+#skins-button:hover, #skins-button:focus-visible { opacity: 1; }
+
+/* Interruptor VIDEO junto a SKINS: apagado es discreto; encendido queda visible y relleno. */
+#video-button {
+  position: fixed; left: 194px; top: 1px; z-index: 9000;
+  width: 40px; height: 11px; padding: 0; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  font: 8px/9px sans-serif; letter-spacing: 1px; color: #0f0; background: rgba(0, 0, 0, 0.75);
+  border: 1px solid #0f0; border-radius: 2px; cursor: pointer; opacity: 0; transition: opacity 0.12s;
+  -webkit-app-region: no-drag;
+}
+#video-button:hover, #video-button:focus-visible { opacity: 1; }
+#video-button.on { opacity: 0.75; color: #000; background: #0f0; font-weight: bold; }
+#video-button.on:hover, #video-button.on:focus-visible { opacity: 1; }
+
+/* --- Menú de +ADD (HTML propio, recortado al área visible de la ventana) --- */
+#add-menu {
+  position: fixed; z-index: 9500; min-width: 120px;
+  display: flex; flex-direction: column; padding: 2px;
+  background: #11131a; border: 1px solid #2c3550; border-radius: 3px;
+  font: 12px/1.3 'Segoe UI', sans-serif;
+  -webkit-app-region: no-drag;
+}
+#add-menu[hidden] { display: none; }
+#add-menu button {
+  background: transparent; color: #cfe; border: 0; border-radius: 2px; padding: 5px 10px; text-align: left; cursor: pointer; font: inherit;
+}
+#add-menu button:hover, #add-menu button:focus-visible { background: #1d2230; color: #0f0; outline: none; }
+
+/* Aviso breve (p. ej. lista recortada por el tope de pistas). */
+#notice {
+  position: fixed; left: 4px; right: 4px; bottom: 4px; z-index: 10100; padding: 5px 8px;
+  background: #11131a; color: #0f0; border: 1px solid #2c3550; border-radius: 3px;
+  font: 11px/1.3 'Segoe UI', sans-serif; -webkit-app-region: no-drag; pointer-events: none;
+}
+#notice[hidden] { display: none; }
+
+/* --- Diálogo de YouTube (reusa la base del de skins) --- */
+#yt-dialog input[type='search'], #yt-dialog input[type='text'], #yt-dialog textarea {
+  background: #0a0c12; color: #fff; border: 1px solid #2c3550; border-radius: 3px; padding: 5px 8px; font: inherit; min-width: 0;
+}
+#yt-dialog input:focus-visible, #yt-dialog textarea:focus-visible { border-color: #0f0; outline: none; }
+#yt-dialog button:disabled { opacity: 0.45; cursor: default; }
+#yt-dialog.busy .yt-status::after { content: ' …'; }
+#yt-dialog .yt-tabs { display: flex; gap: 4px; }
+#yt-dialog .yt-tabs button.active { border-color: #0f0; color: #0f0; }
+#yt-dialog .yt-status { min-height: 15px; color: #8a9; font-size: 11px; overflow-wrap: anywhere; }
+#yt-dialog .yt-status.error { color: #f77; }
+#yt-dialog .yt-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#yt-dialog .yt-section { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+#yt-dialog .yt-section[hidden] { display: none; }
+#yt-dialog .yt-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#yt-dialog .yt-line input { flex: 1; }
+#yt-dialog .yt-results { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+#yt-dialog .yt-head { color: #0f0; font-size: 11px; letter-spacing: 1px; margin: 4px 0 2px; flex: 1; }
+#yt-dialog .yt-row { display: flex; gap: 6px; align-items: center; padding: 2px 0; }
+#yt-dialog .yt-thumb { width: 64px; height: 36px; flex: none; object-fit: cover; border-radius: 2px; background: #151a2b; }
+#yt-dialog .yt-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#yt-dialog .yt-detail { color: #8a9; font-size: 11px; white-space: nowrap; max-width: 35%; overflow: hidden; text-overflow: ellipsis; }
+#yt-dialog .yt-choice { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid #2c3550; border-radius: 3px; }
+#yt-dialog .yt-cookie-box { display: flex; flex-direction: column; gap: 6px; }
+#yt-dialog .yt-cookie-box[hidden] { display: none; }
+#yt-dialog textarea { resize: vertical; font: 11px/1.3 Consolas, monospace; }
+#yt-dialog button.yt-link { background: transparent; border-color: transparent; color: #8cf; text-decoration: underline; padding: 3px 4px; }
+
+/* Botón DESCARGAS (a la izquierda de SKINS; mismo estilo discreto). */
+#downloads-button {
+  position: fixed; left: 88px; top: 1px; z-index: 9000;
+  width: 58px; height: 11px; padding: 0; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  font: 8px/9px sans-serif; letter-spacing: 0.3px; color: #0f0; background: rgba(0, 0, 0, 0.75);
+  border: 1px solid #0f0; border-radius: 2px; cursor: pointer; opacity: 0; transition: opacity 0.12s;
+  -webkit-app-region: no-drag;
+}
+#downloads-button:hover, #downloads-button:focus-visible { opacity: 1; }
+#downloads-button.on { opacity: 0.75; color: #000; background: #0f0; font-weight: bold; }
+
+/* --- Diálogo de descargas (reusa la base del de skins) --- */
+#dl-dialog button:disabled { opacity: 0.45; cursor: default; }
+#dl-dialog button:hover:not(:disabled), #dl-dialog button:focus-visible { border-color: #0f0; outline: none; }
+#dl-dialog .dl-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#dl-dialog .dl-dir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8a9; font-size: 11px; }
+#dl-dialog .dl-status { min-height: 15px; max-height: 72px; overflow: auto; color: #8a9; font-size: 11px; overflow-wrap: anywhere; white-space: pre-wrap; }
+#dl-dialog .dl-status.error { color: #f77; }
+#dl-dialog .dl-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+#dl-dialog .dl-row { display: flex; gap: 6px; align-items: center; padding: 2px 0; }
+#dl-dialog .dl-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dl-dialog .dl-fmt { color: #0f0; font-size: 11px; }
+#dl-dialog .dl-state { color: #8a9; font-size: 11px; white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+#dl-dialog .dl-row.error .dl-state { color: #f77; }
+#dl-dialog .dl-row.done .dl-state { color: #0f0; }
+
+/* --- Botón de descarga en cada fila yt:// de la lista de Webamp, y su mini-menú --- */
+.playlist-track-titles .track-cell { position: relative; }
+.dl-btn {
+  position: absolute; right: 2px; top: 1px;
+  width: 16px; height: 11px; padding: 0; box-sizing: border-box;
+  font: 9px/9px sans-serif; text-align: center; color: rgba(0, 255, 0, 0.6); background: #000;
+  border: 1px solid #0a0; border-radius: 2px; cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.dl-btn:hover, .dl-btn:focus-visible { color: #0f0; border-color: #0f0; outline: none; }
+.dl-btn[data-state='busy'] { width: auto; min-width: 16px; padding: 0 2px; color: #0f0; border-color: #0f0; }
+.dl-btn[data-state='done'] { color: #0f0; border-color: #0f0; }
+.dl-btn[data-state='error'] { color: #f77; border-color: #f77; }
+.dl-menu {
+  position: fixed; z-index: 9600; min-width: 56px;
+  display: flex; flex-direction: column; padding: 2px;
+  background: #11131a; border: 1px solid #2c3550; border-radius: 3px;
+  font: 12px/1.3 'Segoe UI', sans-serif; -webkit-app-region: no-drag;
+}
+.dl-menu button { background: transparent; color: #cfe; border: 0; border-radius: 2px; padding: 4px 10px; text-align: left; cursor: pointer; font: inherit; }
+.dl-menu button:hover, .dl-menu button:focus-visible { background: #1d2230; color: #0f0; outline: none; }
+
+#ytp-dialog button:hover:not(:disabled), #ytp-dialog button:focus-visible { border-color: #0f0; outline: none; }
+#ytp-dialog button:disabled { opacity: 0.45; cursor: default; }
+#ytp-dialog .ytp-title { color: #cfe; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ytp-dialog .ytp-status { min-height: 15px; color: #8a9; font-size: 11px; overflow-wrap: anywhere; }
+#ytp-dialog .ytp-status.error { color: #f77; }
+#ytp-dialog .ytp-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+#ytp-dialog .ytp-item { width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Botón APPS: a la izquierda de DESCARGAS (hueco libre entre el icono de menú de Webamp y DESCARGAS). */
+#apps-button {
+  position: fixed; left: 16px; top: 1px; z-index: 9000;
+  width: 28px; height: 11px; padding: 0; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  font: 8px/9px sans-serif; letter-spacing: 0.3px; color: #0f0; background: rgba(0, 0, 0, 0.75);
+  border: 1px solid #0f0; border-radius: 2px; cursor: pointer; opacity: 0; transition: opacity 0.12s;
+  -webkit-app-region: no-drag;
+}
+#apps-button:hover, #apps-button:focus-visible { opacity: 1; }
+#apps-button.on { opacity: 0.75; color: #000; background: #0f0; font-weight: bold; }
+
+/* --- Diálogo de apps --- */
+#apps-dialog button:disabled { opacity: 0.45; cursor: default; }
+#apps-dialog button:hover:not(:disabled), #apps-dialog button:focus-visible { border-color: #0f0; outline: none; }
+#apps-dialog .ap-status { min-height: 15px; color: #8a9; font-size: 11px; overflow-wrap: anywhere; }
+#apps-dialog .ap-status.error { color: #f77; }
+#apps-dialog .ap-card { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid #2c3550; border-radius: 3px; }
+#apps-dialog .ap-name { color: #0f0; letter-spacing: 1px; }
+#apps-dialog .ap-title { min-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#apps-dialog .ap-card-status { color: #cfe; font-size: 11px; overflow-wrap: anywhere; }
+#apps-dialog .ap-card-status.muted { color: #8a9; }
+#apps-dialog .ap-line { display: flex; gap: 6px; align-items: center; }
+#apps-dialog .ap-bar { flex: 1; min-width: 0; accent-color: #0f0; }
+#apps-dialog .ap-time { color: #8a9; font-size: 11px; white-space: nowrap; }
+#apps-dialog .ap-ctrl { justify-content: center; }
+
+/*
+ * Botones de la barra de título (px, ventana principal de 275 de ancho; los de Webamp empiezan
+ * en ~244): APPS 16-44 · SPOTIFY 46-86 · DESCARGAS 88-146 · SKINS 150-190 · VIDEO 194-234.
+ */
+#spotify-button {
+  position: fixed; left: 46px; top: 1px; z-index: 9000;
+  width: 40px; height: 11px; padding: 0; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  font: 8px/9px sans-serif; letter-spacing: 0; color: #0f0; background: rgba(0, 0, 0, 0.75);
+  border: 1px solid #0f0; border-radius: 2px; cursor: pointer; opacity: 0; transition: opacity 0.12s;
+  -webkit-app-region: no-drag;
+}
+#spotify-button:hover, #spotify-button:focus-visible { opacity: 1; }
+#spotify-button.on { opacity: 0.75; color: #000; background: #0f0; font-weight: bold; }
+
+/* --- Diálogo de Spotify --- */
+#sp-dialog input[type='text'] {
+  flex: 1; min-width: 0; background: #0a0c12; color: #fff; border: 1px solid #2c3550; border-radius: 3px; padding: 5px 8px;
+  font: 11px/1.3 Consolas, monospace;
+}
+#sp-dialog input:focus-visible { border-color: #0f0; outline: none; }
+#sp-dialog button:disabled { opacity: 0.45; cursor: default; }
+#sp-dialog button:hover:not(:disabled), #sp-dialog button:focus-visible { border-color: #0f0; outline: none; }
+#sp-dialog .sp-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#sp-dialog .sp-account { flex: 1; min-width: 0; color: #8a9; font-size: 11px; }
+#sp-dialog .sp-account.on { color: #0f0; }
+#sp-dialog .sp-status { min-height: 15px; color: #8a9; font-size: 11px; overflow-wrap: anywhere; }
+#sp-dialog .sp-status.error { color: #f77; }
+#sp-dialog .sp-warn { color: #fc6; font-size: 11px; }
+#sp-dialog .sp-warn[hidden] { display: none; }
+#sp-dialog .sp-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+#sp-dialog .sp-row { display: flex; gap: 6px; align-items: center; padding: 2px 0; }
+#sp-dialog .sp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sp-dialog .sp-detail { color: #8a9; font-size: 11px; white-space: nowrap; }
+
+/* Botones de la barra de título: ocultos (siguen en el DOM; se usan desde el menú +ADD y atajos). */
+#apps-button, #spotify-button, #downloads-button, #skins-button, #video-button { display: none !important; }
+#add-menu hr { border: 0; border-top: 1px solid #2c3550; margin: 3px 2px; width: auto; }
