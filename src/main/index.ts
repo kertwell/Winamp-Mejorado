@@ -147,6 +147,9 @@ app.whenReady().then(() => {
   ipcMain.handle('yt:video-show', ytCall(() => yt.showVideo()))
   ipcMain.handle('yt:video-hide', ytCall(() => yt.hideVideo()))
   // Mostrar/ocultar la ventana de video (también la X del usuario) se avisa al renderer principal.
+  yt.onVideoClick(() => {
+    if (!win.isDestroyed()) win.webContents.send('yt:video-click')
+  })
   yt.onVideoVisible((visible) => {
     if (!win.isDestroyed()) win.webContents.send('yt:video-visible', visible)
   })

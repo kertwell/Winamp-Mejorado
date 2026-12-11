@@ -243,6 +243,9 @@ const COVERS_SCRIPT = `(() => {
 
 /** Título fijo de la ventana de video (la página no lo cambia). */
 const VIDEO_TITLE = DEFAULT_VIDEO_TITLE
+
+/** Espera tras un clic simple antes de alternar play/pausa: un segundo clic lo convierte en doble clic (pantalla completa). */
+const VIDEO_CLICK_DELAY_MS = 260
 /** Espera antes de guardar posición/tamaño tras mover o redimensionar (no se escribe por pixel). */
 const SAVE_DEBOUNCE_MS = 500
 
@@ -558,7 +561,20 @@ export class YtPlayerWindow {
     // Ni ratón ni teclado llegan a la página; doble clic / F11 / Esc = pantalla completa.
     contents.on('before-mouse-event', (event, mouse) => {
       event.preventDefault()
-      if (mouse.type === 'mouseDown' && mouse.button === 'left' && mouse.clickCount === 2) this.toggleFullscreen()
+      if (mouse.type !== 'mouseDown' || mouse.button !== 'left') return
+      if (mouse.clickCount === 2) {
+        // Doble clic = pantalla completa: se cancela el play/pausa del primer clic.
+        this.cancelPendingClick()
+        this.toggleFullscreen()
+      } else if (mouse.clickCount === 1) {
+        // Un clic alterna play/pausa (lo hace Winamp, para que sus botones y la lista sigan
+        // sincronizados); se espera un poco por si es el primer clic de un doble clic.
+        this.cancelPendingClick()
+        this.clickTimer = setTimeout(() => {
+          this.clickTimer = undefined
+          for (const listener of this.clickListeners) listener()
+        }, VIDEO_CLICK_DELAY_MS)
+      }
     })
     contents.on('before-input-event', (event, input) => {
       if (input.alt) return
@@ -590,6 +606,20 @@ export class YtPlayerWindow {
   }
 
   // ---- Modo video ----
+
+  private readonly clickListeners = new Set<() => void>()
+  private clickTimer: ReturnType<typeof setTimeout> | undefined
+
+  private cancelPendingClick(): void {
+    if (this.clickTimer !== undefined) clearTimeout(this.clickTimer)
+    this.clickTimer = undefined
+  }
+
+  /** Avisa de un clic simple en la ventana de video (alternar play/pausa). Devuelve la baja. */
+  onVideoClick(listener: () => void): () => void {
+    this.clickListeners.add(listener)
+    return () => this.clickListeners.delete(listener)
+  }
 
   /** Avisa cuando la ventana de video se muestra u oculta (incluida la X). Devuelve la baja. */
   onVideoVisible(listener: (visible: boolean) => void): () => void {

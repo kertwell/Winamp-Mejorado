@@ -9,7 +9,7 @@ import { installDropTarget, showNotice } from './localFiles'
 import { AddMenu } from './ui/AddMenu'
 import { installRemoteTransport } from './remoteTransport'
 import { installAutoDouble } from './autoDouble'
-import { installPlayFirst } from './playFirst'
+import { installPlayFirst, playOrStartFirst } from './playFirst'
 import { SkinDialog } from './ui/SkinDialog'
 import { YouTubeDialog } from './ui/YouTubeDialog'
 import { addYouTube } from './youtubeAdd'
@@ -247,6 +247,12 @@ async function main(): Promise<void> {
 
   // Lista ancha → ventana principal y ecualizador en tamaño doble (sin hueco negro a su derecha).
   installAutoDouble(webamp)
+
+  // Clic en la ventana de video: alterna play/pausa con los controles de Winamp.
+  window.api.onYtVideoClick(() => {
+    if (webamp.getMediaStatus() === 'PLAYING') webamp.pause()
+    else playOrStartFirst(webamp)
+  })
 
   installVideoToggle({
     notify: showNotice,

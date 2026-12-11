@@ -60,6 +60,11 @@ const api: Api = {
   ytSetVideoTitle: (title) => invokeClean('yt:set-video-title', title),
   ytVideoShow: () => invokeClean('yt:video-show'),
   ytVideoHide: () => invokeClean('yt:video-hide'),
+  onYtVideoClick: (cb) => {
+    const listener = (): void => cb()
+    ipcRenderer.on('yt:video-click', listener)
+    return () => ipcRenderer.removeListener('yt:video-click', listener)
+  },
   onYtVideoVisible: (cb) => {
     const listener = (_event: IpcRendererEvent, visible: unknown): void => cb(visible === true)
     ipcRenderer.on('yt:video-visible', listener)

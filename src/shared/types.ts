@@ -135,6 +135,8 @@ export interface Api {
   /** Oculta la ventana de video (la música sigue). */
   ytVideoHide(): Promise<void>
   /** Avisa cuando la ventana de video se muestra u oculta (también si el usuario la cierra con la X). Devuelve la baja. */
+  /** Clic simple en la ventana de video: alterna play/pausa. */
+  onYtVideoClick(cb: () => void): () => void
   onYtVideoVisible(cb: (visible: boolean) => void): () => void
 
   // ---- YouTube: catálogo y cuenta (youtubei.js). Los rechazos traen un mensaje en español. ----
