@@ -10,6 +10,7 @@ import { AddMenu } from './ui/AddMenu'
 import { installRemoteTransport } from './remoteTransport'
 import { installAutoDouble } from './autoDouble'
 import { installPlayFirst, playOrStartFirst } from './playFirst'
+import { installMenuDismiss } from './menuDismiss'
 import { SkinDialog } from './ui/SkinDialog'
 import { YouTubeDialog } from './ui/YouTubeDialog'
 import { addYouTube } from './youtubeAdd'
@@ -244,6 +245,7 @@ async function main(): Promise<void> {
   installRemoteTransport({ webamp, api: window.api, notify: showNotice })
   // Play sin pista seleccionada: empieza por la primera de la lista (también vale para el remoto).
   installPlayFirst(webamp)
+  installMenuDismiss()
 
   // Lista ancha → ventana principal y ecualizador en tamaño doble (sin hueco negro a su derecha).
   installAutoDouble(webamp)

@@ -193,6 +193,9 @@ body {
   -webkit-app-region: no-drag;
 }
 .add-btn { right: 22px; }
+.rm-btn { right: 42px; }
+.rm-btn.rm-solo { right: 2px; }
+.rm-btn:hover, .rm-btn:focus-visible { color: #f77; border-color: #f77; }
 .dl-btn:hover, .dl-btn:focus-visible { color: #0f0; border-color: #0f0; outline: none; }
 .dl-btn[data-state='busy'] { width: auto; min-width: 16px; padding: 0 2px; color: #0f0; border-color: #0f0; }
 .dl-btn[data-state='done'] { color: #0f0; border-color: #0f0; }

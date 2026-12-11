@@ -75,6 +75,8 @@ export function menuItems(kind: MenuKind, available: { like: boolean; playlist: 
 
 const TITLES_SELECTOR = '.playlist-track-titles'
 
+export const REMOVE_BUTTON_TITLE = 'Quitar de la lista'
+
 const isOwnNode = (n: Node): boolean => n instanceof HTMLElement && n.classList.contains('dl-btn')
 /** Cambios dentro de un botón nuestro (p. ej. el texto del %). */
 const insideOwnButton = (n: Node): boolean => (n instanceof HTMLElement ? n : n.parentElement)?.closest('.dl-btn') != null
@@ -156,6 +158,31 @@ export function installDownloadButtons(
     return button
   }
 
+  /** Quita la pista de la lista; si era la actual se detiene antes (si no, seguiría sonando sin pista). */
+  const removeTrack = (trackId: number): void => {
+    const state = webamp.store.getState() as { playlist?: { currentTrack?: number | null } }
+    if (state.playlist?.currentTrack === trackId) webamp.stop()
+    webamp.store.dispatch({ type: 'REMOVE_TRACKS', ids: [trackId] } as never)
+  }
+
+  const makeRemoveButton = (): HTMLButtonElement => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'dl-btn rm-btn'
+    button.textContent = '×'
+    button.title = REMOVE_BUTTON_TITLE
+    const stop = (e: Event): void => e.stopPropagation()
+    button.addEventListener('mousedown', stop)
+    button.addEventListener('dblclick', stop)
+    button.addEventListener('click', (e) => {
+      e.stopPropagation()
+      closeMenu()
+      const id = Number(button.dataset['trackId'])
+      if (Number.isFinite(id)) removeTrack(id)
+    })
+    return button
+  }
+
   const scan = (): void => {
     timer = undefined
     lastScan = Date.now()
@@ -170,9 +197,22 @@ export function installDownloadButtons(
     for (const { row, index } of rows) {
       const track = index == null ? undefined : tracks[index]
       const videoId = track?.url ? videoIdFromYtUrl(track.url) : null
-      let button = row.querySelector<HTMLButtonElement>(':scope > .dl-btn:not(.add-btn)')
+      let button = row.querySelector<HTMLButtonElement>(':scope > .dl-btn:not(.add-btn):not(.rm-btn)')
       let addButton = row.querySelector<HTMLButtonElement>(':scope > .add-btn')
+      let removeButton = row.querySelector<HTMLButtonElement>(':scope > .rm-btn')
       const wantAdd = !!onLike || !!onAddToPlaylist
+      // Quitar de la lista: en todas las filas (YouTube, local, Spotify...).
+      if (!track) {
+        removeButton?.remove()
+      } else {
+        if (!removeButton) {
+          removeButton = makeRemoveButton()
+          row.append(removeButton)
+        }
+        removeButton.dataset['trackId'] = String(track.id)
+        // Con botones de YouTube a su lado, el × va a la izquierda de ellos; solo, queda al borde.
+        removeButton.classList.toggle('rm-solo', !videoId)
+      }
       if (!videoId || !track) {
         button?.remove()
         addButton?.remove()
